@@ -1,0 +1,18 @@
+# Segredos e ambiente local (NUNCA subir para o GitHub!)
+.env
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Dados locais temporários e banco SQLite local
+data/*.db
+data/*.db-journal
+data/portal_cloud_cache.json
+data/portal_sync.json
+data/uploads/
+data/exports/
+logs/
+
+# Mantém o catálogo empacotado para funcionar na nuvem
+!data/catalogo_plasmoto.json

@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Copiloto SGQ • Plasmoto (Agente de IA)</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-badge">SGQ</div>
+        <div>
+          <h1>Copiloto Plasmoto</h1>
+          <p id="statusSubtitle">Carregando agente...</p>
+        </div>
+      </div>
+
+      <nav class="nav-list">
+        <button class="nav-btn active" data-tab="chat">
+          <span>💬</span> Chat Copiloto
+        </button>
+        <button class="nav-btn" data-tab="machines">
+          <span>🏭</span> Chão de Fábrica
+        </button>
+        <button class="nav-btn" data-tab="records">
+          <span>📊</span> Relatórios SGQ
+        </button>
+        <button class="nav-btn" data-tab="settings">
+          <span>⚙️</span> Config &amp; Integração
+        </button>
+      </nav>
+
+      <div class="sidebar-stats" id="sidebarStats">
+        <div class="stat-pill"><span>Moldes</span><strong id="stMoldes">-</strong></div>
+        <div class="stat-pill"><span>Máquinas</span><strong id="stMachines">-</strong></div>
+        <div class="stat-pill"><span>Itens BOM</span><strong id="stBom">-</strong></div>
+        <div class="stat-pill"><span>Ferramentas</span><strong id="stTools">-</strong></div>
+      </div>
+
+      <div class="sidebar-footer">
+        <a class="btn-outline full" href="/api/export/central-qualidade" download>
+          ⬇️ Exportar p/ Central da Qualidade
+        </a>
+        <button class="btn-ghost full" id="btnReloadSources">↻ Recarregar Catálogo &amp; Aulas</button>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-area">
+      <!-- ABA 1: CHAT COPILOTO -->
+      <section class="tab-panel active" id="tab-chat">
+        <header class="panel-header">
+          <div>
+            <h2>Chat com o Agente Copiloto SGQ</h2>
+            <p>Pergunte sobre máquinas, moldes, defeitos, envie foto da peça (ou cole com Ctrl+V) ou grave áudio.</p>
+          </div>
+          <div class="header-actions">
+            <span class="model-chip" id="modelChip">Modelo: ...</span>
+            <button class="btn-ghost" id="btnClearChat" title="Limpar histórico desta conversa">Limpar Chat</button>
+          </div>
+        </header>
+
+        <div class="quick-prompts">
+          <button class="chip-prompt" data-prompt="O que está rodando na Máquina 1 agora? Teve algum apontamento ou refugo hoje?">🏭 Status Máquina 1</button>
+          <button class="chip-prompt" data-prompt="Busca a ficha técnica completa do Molde 14 e do Molde 160 (prateleira, ciclo, matéria-prima e peso).">🧩 Ficha Molde 14 e 160</button>
+          <button class="chip-prompt" data-prompt="Uma lente cristal em Policarbonato (PC) está saindo com estrias prateadas e microbolhas. O que devo verificar na máquina e na estufa?">🔍 Diagnóstico PC Cristal</button>
+          <button class="chip-prompt" data-prompt="Gere um Diagrama de Ishikawa 6Ms e um plano 5W2H para rebarba na linha de fechamento no Molde 14 na Máquina 1.">🐟 Gerar Ishikawa + 5W2H</button>
+        </div>
+
+        <div class="chat-feed" id="chatFeed"></div>
+
+        <!-- PREVIEW DE FOTO / ÁUDIO ANEXADO -->
+        <div class="attachment-bar hidden" id="attachmentBar">
+          <img id="attachPreviewImg" class="attach-thumb hidden" alt="Prévia da foto" />
+          <span id="attachLabel">Anexo pronto para envio</span>
+          <button class="btn-ghost small" id="btnRemoveAttach">✕ Remover</button>
+        </div>
+
+        <form class="chat-composer" id="chatForm">
+          <input type="file" id="fileInput" accept="image/*" hidden />
+          <button type="button" class="icon-btn" id="btnAttachPhoto" title="Anexar foto da peça ou molde">📷</button>
+          <button type="button" class="icon-btn" id="btnRecordAudio" title="Gravar mensagem de voz">🎙️</button>
+          <textarea id="chatInput" rows="1" placeholder="Digite sua pergunta, relate um defeito, ou cole uma foto (Ctrl+V)..."></textarea>
+          <button type="submit" class="btn-primary" id="btnSend">Enviar</button>
+        </form>
+      </section>
+
+      <!-- ABA 2: CHÃO DE FÁBRICA (MÁQUINAS AO VIVO) -->
+      <section class="tab-panel" id="tab-machines">
+        <header class="panel-header">
+          <div>
+            <h2>Chão de Fábrica • Máquinas Injetoras</h2>
+            <p id="machinesSyncSubtitle">Sincronizado automaticamente com a nuvem do Portal SGQ (e editável no modo independente).</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn-primary" id="btnCloudSyncMachines">☁️ Sincronizar Portal SGQ</button>
+            <button class="btn-outline" id="btnRefreshMachines">↻ Atualizar</button>
+          </div>
+        </header>
+
+        <div class="machines-grid" id="machinesGrid"></div>
+      </section>
+
+      <!-- ABA 3: RELATÓRIOS SGQ SALVOS -->
+      <section class="tab-panel" id="tab-records">
+        <header class="panel-header">
+          <div>
+            <h2>Relatórios &amp; Análises SGQ Geradas pelo Agente</h2>
+            <p>Todo OEE, Ishikawa, 5 Porquês, 5W2H e OS de Ferramentaria fica salvo no banco SQLite.</p>
+          </div>
+          <div class="header-actions">
+            <select id="recordTypeFilter" class="select-input">
+              <option value="">Todos os tipos</option>
+              <option value="oee">OEE</option>
+              <option value="ishikawa">Ishikawa (6Ms)</option>
+              <option value="5whys">5 Porquês</option>
+              <option value="5w2h">Plano 5W2H</option>
+              <option value="os">OS Ferramentaria</option>
+            </select>
+            <a class="btn-primary" href="/api/export/central-qualidade" download>⬇️ Exportar Backup JSON</a>
+          </div>
+        </header>
+
+        <div class="records-list" id="recordsList"></div>
+      </section>
+
+      <!-- ABA 4: CONFIGURAÇÕES & INTEGRAÇÃO -->
+      <section class="tab-panel" id="tab-settings">
+        <header class="panel-header">
+          <div>
+            <h2>Configurações &amp; Ponte com o Portal SGQ</h2>
+            <p>Ajuste o modelo Gemini, configure o Bot do Telegram (Bloco 5) ou importe dados do Portal SGQ.</p>
+          </div>
+        </header>
+
+        <div class="settings-grid">
+          <div class="card">
+            <h3>🤖 Modelo Gemini &amp; Chaves</h3>
+            <form id="settingsForm" class="stack-form">
+              <label>
+                <span>Modelo Gemini padrão</span>
+                <input type="text" id="cfgModel" placeholder="gemini-3.8-flash (ou auto)" />
+              </label>
+              <label>
+                <span>Chave API do Gemini (deixe vazio para manter atual)</span>
+                <input type="password" id="cfgGeminiKey" placeholder="AIza..." />
+              </label>
+              <label>
+                <span>Token do Bot do Telegram (criado no @BotFather)</span>
+                <input type="password" id="cfgTelegramToken" placeholder="123456:ABC-DEF..." />
+              </label>
+              <label>
+                <span>IDs de usuários autorizados no Telegram (opcional, separados por vírgula)</span>
+                <input type="text" id="cfgTelegramUsers" placeholder="Ex: 123456789" />
+              </label>
+              <button type="submit" class="btn-primary">Salvar Configurações</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h3>🔗 Integração Opcional com Portal Qualidade Plasmoto</h3>
+            <p class="muted">
+              Se você estiver usando o Portal Qualidade Plasmoto ou Gestão de Moldes no navegador,
+              exporte o arquivo de backup <code>.json</code> por lá e importe aqui para sincronizar
+              todas as máquinas e moldes ao vivo com o Agente.
+            </p>
+            <input type="file" id="portalSyncFile" accept=".json" />
+            <button type="button" class="btn-outline" id="btnSyncPortal">Sincronizar Backup do Portal</button>
+
+            <hr class="divider" />
+            <h3>🛠️ Ferramentas Ativas no Cérebro</h3>
+            <div class="tools-chips" id="toolsChips"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL ATUALIZAR MÁQUINA / APONTAMENTO -->
+  <div class="modal-backdrop hidden" id="machineModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modalMachineTitle">Atualizar Máquina</h3>
+        <button class="btn-ghost small" id="btnCloseMachineModal">✕</button>
+      </div>
+      <form id="machineForm" class="stack-form">
+        <input type="hidden" id="mNum" />
+        <div class="two-col">
+          <label>
+            <span>Número do Molde</span>
+            <input type="text" id="mMolde" placeholder="Ex: 14" />
+          </label>
+          <label>
+            <span>Status</span>
+            <select id="mStatus" class="select-input">
+              <option value="EM_PRODUCAO">Em Produção</option>
+              <option value="SETUP">Em Setup / Troca de Molde</option>
+              <option value="AGUARDANDO_QUALIDADE">Aguardando Qualidade</option>
+              <option value="PARADA_MANUTENCAO">Parada / Manutenção</option>
+              <option value="PARADA">Parada</option>
+            </select>
+          </label>
+        </div>
+        <div class="two-col">
+          <label>
+            <span>Ciclo real (seg)</span>
+            <input type="number" step="0.1" id="mCiclo" placeholder="Ex: 28.5" />
+          </label>
+          <label>
+            <span>Operador</span>
+            <input type="text" id="mOperador" placeholder="Ex: Euler" />
+          </label>
+        </div>
+        <hr class="divider" />
+        <p class="muted small-txt">Apontamento rápido opcional (soma no histórico de hoje):</p>
+        <div class="three-col">
+          <label>
+            <span>Peças boas</span>
+            <input type="number" id="mBoas" value="0" min="0" />
+          </label>
+          <label>
+            <span>Refugo (pçs)</span>
+            <input type="number" id="mRefugo" value="0" min="0" />
+          </label>
+          <label>
+            <span>Parada (min)</span>
+            <input type="number" step="1" id="mParada" value="0" min="0" />
+          </label>
+        </div>
+        <label>
+          <span>Defeito / Observação</span>
+          <input type="text" id="mDefeito" placeholder="Ex: Rebarba leve na cavidade 2" />
+        </label>
+        <button type="submit" class="btn-primary">Salvar na Memória do Agente</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
